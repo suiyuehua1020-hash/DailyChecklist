@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#14161c">
+<title>每日任务</title>
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #101218;
+  --panel: #1b1e26;
+  --panel2: #232733;
+  --text: #f1f3f6;
+  --muted: #9da5b2;
+  --green: #78d5a5;
+  --line: #303541;
+  --accent: #8b9cff;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: linear-gradient(180deg, #151820, #101218 45%);
+  font-family: system-ui, -apple-system, "Noto Sans SC", sans-serif;
+  color: var(--text);
+  min-height: 100vh;
+  padding: env(safe-area-inset-top) 16px env(safe-area-inset-bottom);
+}
+main {
+  max-width: 540px;
+  margin: 0 auto;
+  padding: 24px 0 34px;
+}
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.title {
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: .3px;
+}
+.sub {
+  font-size: 13px;
+  color: var(--muted);
+  margin-top: 4px;
+}
+.pill {
+  background: #282c36;
+  border: 1px solid #353a47;
+  padding: 9px 11px;
+  border-radius: 12px;
+  font-size: 12px;
+  color: #d3d8e1;
+  white-space: nowrap;
+}
+.card {
+  background: var(--panel);
+  border: 1px solid #292d37;
+  border-radius: 20px;
+  padding: 18px;
+  margin-top: 20px;
+  box-shadow: 0 10px 30px #0002;
+}
+.progressline {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+}
+.proglabel {
+  color: var(--muted);
+  font-size: 13px;
+}
+.count {
+  font-size: 30px;
+  font-weight: 800;
+  margin-top: 3px;
+}
+.bar {
+  height: 9px;
+  background: #303440;
+  border-radius: 99px;
+  overflow: hidden;
+  margin-top: 13px;
+}
+.fill {
+  height: 100%;
+  width: 0;
+  background: linear-gradient(90deg, #69c995, #a2e7be);
+  border-radius: 99px;
+  transition: width .2s;
+}
+.hint {
+  color: var(--muted);
+  font-size: 12px;
+  margin-top: 10px;
+}
+.list {
+  margin-top: 14px;
+  display: grid;
+  gap: 10px;
+}
+.task {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  background: var(--panel2);
+  border: 1px solid #2d323d;
+  border-radius: 15px;
+  transition: .15s;
+}
+.task.done {
+  border-color: #376a52;
+  background: #1c2b25;
+}
+.taskname {
+  font-size: 15px;
+  font-weight: 650;
+  flex: 1;
+}
+.task.done .taskname {
+  color: #b5e9cb;
+}
+.btn {
+  border: 1px solid #515867;
+  background: #2d323c;
+  color: #f3f5f8;
+  border-radius: 11px;
+  padding: 9px 15px;
+  font-weight: 650;
+  min-width: 74px;
+}
+.task.done .btn {
+  background: #286343;
+  border-color: #387b56;
+  color: #e4ffef;
+}
+.btn:active {
+  transform: scale(.97);
+}
+.reset {
+  width: 100%;
+  margin-top: 16px;
+  background: transparent;
+  border: 1px solid var(--line);
+  color: var(--muted);
+  border-radius: 12px;
+  padding: 11px;
+}
+.footer {
+  text-align: center;
+  color: #727b88;
+  font-size: 11px;
+  margin-top: 18px;
+}
+</style>
+</head>
+<body>
+<main>
+  <div class="head">
+    <div>
+      <div class="title">每日任务</div>
+      <div class="sub" id="dateText">今天 · —</div>
+    </div>
+    <div class="pill">每天 05:00 重置</div>
+  </div>
+
+  <div class="card">
+    <div class="progressline">
+      <div>
+        <div class="proglabel">今日完成进度</div>
+        <div class="count" id="count">0 / 8</div>
+      </div>
+      <div class="proglabel" id="percent">0%</div>
+    </div>
+    <div class="bar"><div class="fill" id="fill"></div></div>
+    <div class="hint" id="hint">完成一项就点击右侧「确定」</div>
+    <div class="list" id="tasks"></div>
+    <button class="reset" id="resetBtn">重置今日任务</button>
+  </div>
+
+  <div class="footer">数据仅保存在当前设备 · 无需登录</div>
+</main>
+
+<script>
+const tasks = [
+  '鸣潮亚服日常',
+  '鸣潮国服日常',
+  '异环日常',
+  '好游快爆签到',
+  '多邻国打卡',
+  '脚本养号',
+  '每日肌酸',
+  '美团币任务'
+];
+const KEY = 'dailyChecklist_v1';
+let renderedDay = '';
+
+function dayKey(d = new Date()) {
+  let x = new Date(d);
+  // 凌晨 5 点前仍算前一天
+  if (x.getHours() < 5) x.setDate(x.getDate() - 1);
+  return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
+}
+
+function load() {
+  let data;
+  try {
+    data = JSON.parse(localStorage.getItem(KEY) || '{}');
+  } catch {
+    data = {};
+  }
+  if (data.day !== dayKey()) {
+    data = { day: dayKey(), done: [] };
+    save(data);
+  }
+  return data;
+}
+
+function save(data) {
+  localStorage.setItem(KEY, JSON.stringify(data));
+}
+
+function render() {
+  const data = load();
+  const done = new Set(data.done || []);
+  renderedDay = data.day;
+
+  const now = new Date();
+  document.getElementById('dateText').textContent =
+    `${now.getFullYear()}年${now.getMonth() + 1}月${now.getDate()}日 · 今日清单`;
+
+  const root = document.getElementById('tasks');
+  root.innerHTML = '';
+
+  tasks.forEach((t, i) => {
+    const row = document.createElement('div');
+    row.className = 'task' + (done.has(i) ? ' done' : '');
+
+    const name = document.createElement('div');
+    name.className = 'taskname';
+    name.textContent = t;
+
+    const b = document.createElement('button');
+    b.className = 'btn';
+    b.textContent = done.has(i) ? '已完成' : '确定';
+    b.setAttribute('aria-label', t + ' 完成状态');
+    b.onclick = () => {
+      const d = load();
+      const s = new Set(d.done || []);
+      if (s.has(i)) s.delete(i);
+      else s.add(i);
+      d.done = [...s];
+      save(d);
+      render();
+    };
+
+    row.append(name, b);
+    root.append(row);
+  });
+
+  const n = done.size;
+  const p = Math.round(n / 8 * 100);
+  document.getElementById('count').textContent = `${n} / 8`;
+  document.getElementById('percent').textContent = p + '%';
+  document.getElementById('fill').style.width = p + '%';
+  document.getElementById('hint').textContent =
+    n === 8 ? '全部完成啦，今天的任务清空！' : '完成一项就点击右侧「确定」';
+}
+
+document.getElementById('resetBtn').onclick = () => {
+  if (confirm('确定重置今天的所有任务吗？')) {
+    save({ day: dayKey(), done: [] });
+    render();
+  }
+};
+
+render();
+
+// 每 30 秒检查是否跨天（05:00 分界）
+setInterval(() => {
+  if (renderedDay !== dayKey()) render();
+}, 30000);
+</script>
+</body>
+</html>
